@@ -1,0 +1,104 @@
+.config-section {
+    margin-top: 24px;
+}
+
+.config-section h3 {
+    margin-top: 0;
+    margin-bottom: 0;
+    font-size: 1.1rem;
+}
+
+.visual-editor-container {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+}
+
+.category-group {
+    border: 1px solid var(--border-color);
+    border-radius: 12px;
+    background: rgba(255, 255, 255, 0.02);
+    padding: 16px;
+}
+
+.parent-row {
+    display: flex;
+    gap: 12px;
+    align-items: center;
+    margin-bottom: 12px;
+    padding-bottom: 12px;
+    border-bottom: 1px dashed var(--border-color);
+}
+
+.parent-row input {
+    font-weight: bold;
+    font-size: 1rem;
+    flex: 1;
+    margin-bottom: 0;
+}
+
+.sub-categories-list {
+    padding-left: 24px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.sub-row {
+    display: flex;
+    gap: 12px;
+    align-items: center;
+    background: rgba(255, 255, 255, 0.03);
+    padding: 8px 12px;
+    border-radius: 8px;
+}
+
+.sub-row input {
+    margin-bottom: 0;
+    font-size: 0.9rem;
+    padding: 6px 10px;
+}
+
+.sub-name-input {
+    flex: 0 0 120px;
+}
+
+.sub-workflow-input {
+    flex: 0 0 180px;
+}
+
+.sub-prompt-input {
+    flex: 1;
+}
+
+.action-icon-btn {
+    background: none;
+    border: none;
+    color: var(--text-secondary);
+    cursor: pointer;
+    font-size: 1.1rem;
+    padding: 4px;
+    border-radius: 4px;
+    transition: all 0.2s;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.action-icon-btn:hover {
+    background: var(--hover-bg);
+    color: var(--text-primary);
+}
+
+.action-icon-btn.delete:hover {
+    color: var(--danger-color);
+    background: rgba(244, 67, 54, 0.1);
+}
+
+.add-sub-btn {
+    margin-top: 8px;
+    margin-left: 24px;
+    padding: 6px 12px;
+    font-size: 0.8rem;
+    align-self: flex-start;
+}

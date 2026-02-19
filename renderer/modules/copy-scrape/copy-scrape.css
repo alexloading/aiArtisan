@@ -1,0 +1,53 @@
+.copy-scrape-layout {
+    display: flex;
+    flex-direction: column;
+    height: calc(100% - 100px);
+}
+
+.scrape-form {
+    padding: 24px;
+}
+
+.scrape-results {
+    padding: 24px;
+    overflow-y: auto;
+}
+
+#scrape-input {
+    width: 100%;
+    background: rgba(255, 255, 255, 0.05);
+    border: 1px solid var(--border-color);
+    border-radius: 8px;
+    color: #fff;
+    padding: 12px;
+    font-size: 1rem;
+}
+
+.copy-card {
+    background: rgba(255, 255, 255, 0.02);
+    border: 1px solid var(--border-color);
+    border-radius: 12px;
+    padding: 20px;
+    margin-bottom: 16px;
+}
+
+.copy-title {
+    font-weight: bold;
+    font-size: 1.1rem;
+    margin-bottom: 8px;
+    color: var(--accent-color);
+}
+
+.copy-text {
+    font-size: 0.95rem;
+    line-height: 1.6;
+    color: var(--text-primary);
+}
+
+.copy-meta {
+    margin-top: 12px;
+    font-size: 0.8rem;
+    color: var(--text-secondary);
+    display: flex;
+    gap: 16px;
+}

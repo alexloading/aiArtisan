@@ -1,0 +1,370 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <title>AI 修图匠 - 全链路电商图片专家</title>
+    <!-- 全局样式 -->
+    <link rel="stylesheet" href="assets/styles/global.css">
+    <!-- 通用组件样式 -->
+    <link rel="stylesheet" href="modules/common/common.css">
+    <!-- 模块专属样式 -->
+    <link rel="stylesheet" href="modules/material/material.css">
+    <link rel="stylesheet" href="modules/ai-process/ai-process.css">
+    <link rel="stylesheet" href="modules/quality-eval/quality-eval.css">
+    <link rel="stylesheet" href="modules/scene-gen/scene-gen.css">
+    <link rel="stylesheet" href="modules/copy-scrape/copy-scrape.css">
+    <link rel="stylesheet" href="modules/config/config.css">
+</head>
+<body id="app-body">
+    <div id="drag-overlay">
+        <h2 style="color: #fff; background: #0071e3; padding: 20px 40px; border-radius: 50px;">释放以导入素材</h2>
+    </div>
+
+    <div class="sidebar">
+        <div class="logo">
+            <span>✨</span> AI 修图匠
+        </div>
+        <div class="nav-item active" data-view="asset-manage">📦 素材管理</div>
+        <div class="nav-item" data-view="ai-process">🧠 智能处理</div>
+        <div class="nav-item" data-view="quality-eval">⚖️ 质量评估</div>
+        <div class="nav-item" data-view="design-select">🎯 设计选用</div>
+        <div class="nav-item" data-view="scene-gen">🖼️ 场景图生成</div>
+        <div class="nav-item" data-view="copy-scrape">🔍 文案抓取</div>
+        <div class="nav-item" data-view="sys-config">⚙️ 系统配置</div>
+    </div>
+
+    <div class="main-container">
+        <div class="header">
+            <div id="breadcrumb">模块 / 素材管理</div>
+            <div style="display: flex; align-items: center; gap: 16px;">
+                <div class="loader" id="global-loader"></div>
+                <div id="user-info" style="font-size: 0.9rem; color: var(--text-secondary);">工作空间：默认项目</div>
+            </div>
+        </div>
+
+        <!-- 1. 素材管理 -->
+        <div class="content-view active" id="asset-manage">
+            <div class="asset-layout">
+                <!-- 左侧分类树 -->
+                <div class="category-tree">
+                    <div class="tree-node root active" data-id="">全部分类</div>
+                    <div id="category-tree-body">
+                        <!-- 分类节点将在此动态生成 -->
+                    </div>
+                </div>
+
+                <!-- 右侧主内容 -->
+                <div class="asset-main">
+                    <div class="module-header">
+                        <div>
+                            <h2 class="module-title">素材管理</h2>
+                            <p class="module-desc">本地素材入库、分类规整与全链路追溯</p>
+                        </div>
+                        <div style="display: flex; gap: 12px;">
+                            <button class="secondary-btn" id="batch-delete-btn" style="color: var(--danger-color); border-color: rgba(244, 67, 54, 0.3);">🗑️ 批量删除</button>
+                            <button class="secondary-btn" id="batch-ai-process-btn">🤖 AI 一体化处理</button>
+                            <button class="primary-btn" id="open-import-modal-btn">➕ 导入素材</button>
+                        </div>
+                    </div>
+
+                    <div class="toolbar">
+                        <div class="search-box">
+                            <input type="text" id="asset-search" placeholder="搜索文件名...">
+                        </div>
+                        <div class="filters">
+                            <div class="filter-group">
+                                <span>状态:</span>
+                                <select id="filter-status">
+                                    <option value="">全部</option>
+                                    <option value="unprocessed">未处理</option>
+                                    <option value="completed">处理完成</option>
+                                    <option value="failed">处理失败</option>
+                                </select>
+                            </div>
+                            <div class="filter-group">
+                                <span>评分:</span>
+                                <select id="filter-level">
+                                    <option value="">全部</option>
+                                    <option value="S">S级 (9分+)</option>
+                                    <option value="A">A级 (8-9分)</option>
+                                    <option value="B">B级 (7-8分)</option>
+                                </select>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="material-grid" id="material-grid">
+                        <!-- 素材卡片将在此动态生成 -->
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 2. 智能处理 -->
+        <div class="content-view" id="ai-process">
+            <div class="module-header">
+                <div>
+                    <h2 class="module-title">AI 智能一体化处理</h2>
+                    <p class="module-desc">压缩预处理 → Dify 精修 → 智能抠图</p>
+                </div>
+                <div style="display: flex; gap: 12px;">
+                    <button class="primary-btn" id="start-batch-process-btn">🚀 开始批量处理</button>
+                </div>
+            </div>
+
+            <div class="ai-process-layout">
+                <!-- 处理队列 -->
+                <div class="process-queue-container card">
+                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px;">
+                        <h3 style="margin:0">任务队列</h3>
+                        <div class="queue-tabs">
+                            <span class="queue-tab active" data-mode="current">当前</span>
+                            <span class="queue-tab" data-mode="history">历史</span>
+                        </div>
+                    </div>
+                    <div id="process-queue-list" class="process-queue">
+                        <!-- 队列项动态生成 -->
+                    </div>
+                </div>
+
+                <!-- 详情与对比 -->
+                <div class="process-detail-container card">
+                    <h3>处理记录与对比</h3>
+                    <div id="process-detail-content">
+                        <p style="color:var(--text-secondary); text-align: center; padding: 40px;">在左侧选择素材查看对比详情</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="content-view" id="quality-eval">
+            <div class="module-header">
+                <div>
+                    <h2 class="module-title">AI 质量评估</h2>
+                    <p class="module-desc">自动化评估精修图质量，支持 S/A/B 分级与人工复核</p>
+                </div>
+            </div>
+
+            <div class="quality-eval-layout">
+                <div class="quality-list-container card">
+                    <div class="toolbar">
+                        <select id="eval-filter-level">
+                            <option value="">全部等级</option>
+                            <option value="S">S级</option>
+                            <option value="A">A级</option>
+                            <option value="B">B级</option>
+                        </select>
+                        <button class="secondary-btn" id="refresh-eval-list-btn">🔄 刷新</button>
+                    </div>
+                    <div id="quality-eval-list" class="eval-list">
+                        <!-- 评分项动态生成 -->
+                    </div>
+                </div>
+
+                <div class="quality-detail-container card" id="quality-detail-view">
+                    <p style="color:var(--text-secondary); text-align: center; padding: 40px;">选择左侧记录查看评分详情</p>
+                </div>
+            </div>
+        </div>
+        <div class="content-view" id="design-select"><h2 class="module-title">设计选用</h2></div>
+        <div class="content-view" id="scene-gen">
+            <div class="module-header">
+                <div>
+                    <h2 class="module-title">场景图生成</h2>
+                    <p class="module-desc">利用 AI 将产品置于精美场景中，提升营销转化率</p>
+                </div>
+            </div>
+            <div class="scene-gen-layout">
+                <div class="scene-sidebar card">
+                    <h3>参数设置</h3>
+                    <div class="form-group" style="margin-top: 16px;">
+                        <label>选择素材 (抠图成品)</label>
+                        <select id="scene-material-select">
+                            <option value="">请选择素材...</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label>场景描述 (Prompt)</label>
+                        <textarea id="scene-prompt" placeholder="例如：一个极简风的木质桌面，背景是柔和的晨光..." style="height: 100px;"></textarea>
+                    </div>
+                    <div class="form-group">
+                        <label>画幅比例</label>
+                        <div style="display: flex; gap: 8px;">
+                            <button class="secondary-btn active" style="flex:1">1:1</button>
+                            <button class="secondary-btn" style="flex:1">3:4</button>
+                            <button class="secondary-btn" style="flex:1">16:9</button>
+                        </div>
+                    </div>
+                    <button class="primary-btn" style="width: 100%; margin-top: 24px;" id="generate-scene-btn">✨ 生成场景图</button>
+                </div>
+                <div class="scene-main card">
+                    <div id="scene-result-placeholder" class="empty-placeholder">
+                        <p>生成的场景图将显示在这里</p>
+                    </div>
+                    <div id="scene-result-display" style="display:none; height:100%;">
+                        <img id="scene-output-img" style="width:100%; height:100%; object-fit:contain;">
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="content-view" id="copy-scrape">
+            <div class="module-header">
+                <div>
+                    <h2 class="module-title">竞品文案抓取</h2>
+                    <p class="module-desc">分析主流电商平台竞品文案，生成高点击率标题与描述</p>
+                </div>
+            </div>
+            <div class="copy-scrape-layout">
+                <div class="scrape-form card">
+                    <div class="form-group">
+                        <label>商品链接 / 关键词</label>
+                        <input type="text" id="scrape-input" placeholder="输入淘宝/天猫/京东链接或产品关键词...">
+                    </div>
+                    <button class="primary-btn" id="start-scrape-btn">🔍 开始抓取分析</button>
+                </div>
+                <div class="scrape-results card" style="margin-top: 24px; flex: 1;">
+                    <div id="scrape-placeholder" class="empty-placeholder">
+                        <p>分析结果将在这里展示</p>
+                    </div>
+                    <div id="scrape-content" style="display:none;">
+                        <!-- 分析结果 -->
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="content-view" id="sys-config">
+            <div class="module-header">
+                <div>
+                    <h2 class="module-title">系统配置</h2>
+                    <p class="module-desc">配置全局参数、分类树以及 AI 工作流映射</p>
+                </div>
+                <button class="primary-btn" id="save-config-btn">💾 保存配置</button>
+            </div>
+            
+            <div class="config-section card">
+                <h3>Dify 全局基础配置</h3>
+                <div style="display: grid; grid-template-columns: 1fr; gap: 16px; margin-top: 16px;">
+                    <div class="form-group">
+                        <label>API Base URL</label>
+                        <input type="text" id="config-dify-url" placeholder="https://api.dify.ai/v1">
+                    </div>
+                </div>
+            </div>
+
+            <div class="config-section card">
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px;">
+                    <h3>素材分类树配置</h3>
+                    <button class="secondary-btn" id="add-parent-category-btn" style="font-size: 0.8rem;">➕ 添加一级分类</button>
+                </div>
+                <p style="color:var(--text-secondary); font-size: 0.85rem; margin-bottom: 24px;">
+                    可视化编辑分类结构。您可以为子分类绑定专属的 Dify Workflow ID。
+                </p>
+                <div id="visual-category-editor" class="visual-editor-container">
+                    <!-- 可视化编辑器内容将在此动态生成 -->
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 素材导入弹窗 -->
+    <div id="import-modal" class="modal">
+        <div class="modal-header">
+            <div style="font-weight: bold;">批量导入素材</div>
+            <button class="secondary-btn" id="close-import-modal-btn" style="padding: 4px 12px; font-size: 0.8rem;">关闭</button>
+        </div>
+        <div class="modal-content" style="flex-direction: column; align-items: stretch; width: 600px; margin: 0 auto; border-radius: 16px; padding: 32px; height: auto;">
+            <div class="form-group">
+                <label style="display:block; margin-bottom:12px; color:var(--text-secondary)">1. 选择所属分类 <span style="color:var(--danger-color)">*</span></label>
+                <select id="import-category-select">
+                    <!-- 分类选项动态生成 -->
+                </select>
+            </div>
+            <div class="form-group" style="margin-top:24px">
+                <label style="display:block; margin-bottom:12px; color:var(--text-secondary)">2. 选择本地文件/文件夹 <span style="color:var(--danger-color)">*</span></label>
+                <div class="import-file-selector" id="import-file-trigger">
+                    <span id="import-file-placeholder">点击选择图片或文件夹</span>
+                    <div id="selected-files-count" style="display:none; font-size:0.8rem; color:var(--accent-color)">已选择 0 个项目</div>
+                </div>
+            </div>
+            <div style="margin-top:40px; display:flex; gap:16px;">
+                <button class="secondary-btn" style="flex:1" id="cancel-import-btn">取消</button>
+                <button class="primary-btn" style="flex:1;align-items: center;" id="confirm-import-btn">确认导入</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 大图预览 & 对比 Modal -->
+    <div id="preview-modal" class="modal">
+        <div class="modal-header">
+            <div id="preview-title" style="font-weight: bold;">素材预览</div>
+            <div style="display: flex; gap: 16px; align-items: center;">
+                <button class="secondary-btn" id="reprocess-btn" style="padding: 4px 12px; font-size: 0.8rem;">重新处理</button>
+                <button class="secondary-btn" id="close-modal-btn" style="padding: 4px 12px; font-size: 0.8rem;">关闭 [Esc]</button>
+            </div>
+        </div>
+        <div class="modal-content">
+            <div id="single-preview" style="display: none; height: 100%; width: 100%;">
+                <img id="large-img" src="" style="width: 100%; height: 100%; object-fit: contain;">
+            </div>
+            <div id="compare-preview" class="preview-compare" style="display: none;">
+                <div class="compare-item">
+                    <div class="compare-actions">
+                        <button class="action-btn" onclick="MaterialModule.copyToClipboard('img-original')" title="复制">📋 复制</button>
+                        <button class="action-btn" onclick="MaterialModule.downloadImage('img-original')" title="下载">📥 下载</button>
+                    </div>
+                    <div class="compare-img-wrapper" id="wrapper-original">
+                        <img id="img-original" src="" draggable="false">
+                    </div>
+                    <span class="compare-label">原始图</span>
+                </div>
+                <div class="compare-item">
+                    <div class="compare-actions">
+                        <button class="action-btn" onclick="MaterialModule.copyToClipboard('img-refined')" title="复制">📋 复制</button>
+                        <button class="action-btn" onclick="MaterialModule.downloadImage('img-refined')" title="下载">📥 下载</button>
+                    </div>
+                    <div class="compare-img-wrapper" id="wrapper-refined">
+                        <img id="img-refined" src="" draggable="false">
+                    </div>
+                    <span class="compare-label">精修图</span>
+                </div>
+                <div class="compare-item">
+                    <div class="compare-actions">
+                        <button class="action-btn" onclick="MaterialModule.copyToClipboard('img-cutout')" title="复制">📋 复制</button>
+                        <button class="action-btn" onclick="MaterialModule.downloadImage('img-cutout')" title="下载">📥 下载</button>
+                    </div>
+                    <div class="compare-img-wrapper" id="wrapper-cutout">
+                        <img id="img-cutout" src="" draggable="false">
+                    </div>
+                    <span class="compare-label">抠图成品</span>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 图片增强查看器 (支持缩放平移) -->
+    <div id="image-viewer-modal" class="image-viewer-overlay">
+        <div class="viewer-toolbar">
+            <div class="viewer-info" id="viewer-filename">文件名</div>
+            <div class="viewer-controls">
+                <button onclick="ImageViewer.zoomIn()" title="放大">+</button>
+                <button onclick="ImageViewer.zoomOut()" title="缩小">-</button>
+                <button onclick="ImageViewer.reset()" title="重置">1:1</button>
+                <button onclick="ImageViewer.close()" class="close-btn" title="关闭">✕</button>
+            </div>
+        </div>
+        <div class="viewer-canvas" id="viewer-canvas">
+            <img id="viewer-img" src="" draggable="false">
+        </div>
+    </div>
+
+    <!-- 业务逻辑脚本 -->
+    <script src="modules/common/image-viewer.js"></script>
+    <script src="modules/material/material.js"></script>
+    <script src="modules/ai-process/ai-process.js"></script>
+    <script src="modules/quality-eval/quality-eval.js"></script>
+    <script src="modules/scene-gen/scene-gen.js"></script>
+    <script src="modules/copy-scrape/copy-scrape.js"></script>
+    <script src="modules/config/config.js"></script>
+    <!-- 前端中枢 -->
+    <script src="main.js"></script>
+</body>
+</html>
