@@ -32,6 +32,11 @@ const ConfigModule = {
         // 加载全局配置
         const config = await window.electronAPI.getConfig();
         document.getElementById('config-dify-url').value = config.difyBaseUrl || '';
+        const cutoutInput = document.getElementById('config-cutout-workflow-id');
+        if (cutoutInput) {
+            // 兼容旧字段 difyApiKey
+            cutoutInput.value = config.cutoutWorkflowId || config.difyApiKey || '';
+        }
     },
 
     renderVisualEditor() {
@@ -157,6 +162,7 @@ const ConfigModule = {
     async handleSaveConfig() {
         const saveBtn = document.getElementById('save-config-btn');
         const baseUrl = document.getElementById('config-dify-url').value.trim();
+        const cutoutWorkflowId = (document.getElementById('config-cutout-workflow-id')?.value || '').trim();
         
         try {
             // 简单数据清洗：移除空名字的分类
@@ -173,7 +179,8 @@ const ConfigModule = {
             // 保存分类和基础配置
             const res1 = await window.electronAPI.updateCategories(cleanedCategories);
             const res2 = await window.electronAPI.updateConfig({
-                difyBaseUrl: baseUrl
+                difyBaseUrl: baseUrl,
+                cutoutWorkflowId
             });
             
             if (res1 && res2) {

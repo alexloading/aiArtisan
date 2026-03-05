@@ -105,7 +105,7 @@
             <div class="module-header">
                 <div>
                     <h2 class="module-title">AI 智能一体化处理</h2>
-                    <p class="module-desc">压缩预处理 → Dify 精修 → 智能抠图</p>
+                    <p class="module-desc">压缩预处理 → Dify 精修 → 商品场景图</p>
                 </div>
                 <div style="display: flex; gap: 12px;">
                     <button class="primary-btn" id="start-batch-process-btn">🚀 开始批量处理</button>
@@ -247,6 +247,10 @@
                         <label>API Base URL</label>
                         <input type="text" id="config-dify-url" placeholder="https://api.dify.ai/v1">
                     </div>
+                    <div class="form-group">
+                        <label>精修工作流 Dify Key</label>
+                        <input type="text" id="config-cutout-workflow-id" placeholder="app-xxxxxxxxxxxxxxxxxxxxxxxx">
+                    </div>
                 </div>
             </div>
 
@@ -328,13 +332,13 @@
                 </div>
                 <div class="compare-item">
                     <div class="compare-actions">
-                        <button class="action-btn" onclick="MaterialModule.copyToClipboard('img-cutout')" title="复制">📋 复制</button>
-                        <button class="action-btn" onclick="MaterialModule.downloadImage('img-cutout')" title="下载">📥 下载</button>
+                        <button class="action-btn" onclick="MaterialModule.copyToClipboard('img-scene')" title="复制">📋 复制</button>
+                        <button class="action-btn" onclick="MaterialModule.downloadImage('img-scene')" title="下载">📥 下载</button>
                     </div>
-                    <div class="compare-img-wrapper" id="wrapper-cutout">
-                        <img id="img-cutout" src="" draggable="false">
+                    <div class="compare-img-wrapper" id="wrapper-scene">
+                        <img id="img-scene" src="" draggable="false">
                     </div>
-                    <span class="compare-label">抠图成品</span>
+                    <span class="compare-label">商品场景图</span>
                 </div>
             </div>
         </div>

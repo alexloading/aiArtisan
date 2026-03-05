@@ -6,6 +6,44 @@ const aiService = require('./ai.service');
 const compressionService = require('./compression.service');
 const materialStore = require('../material/material.service');
 
+function pickOutputUrl(outputs, preferKeys = []) {
+    const extractUrl = (val) => {
+        if (!val) return '';
+        if (typeof val === 'string') {
+            return /^https?:\/\//.test(val) ? val : '';
+        }
+        if (Array.isArray(val)) {
+            for (const item of val) {
+                const u = extractUrl(item);
+                if (u) return u;
+            }
+            return '';
+        }
+        if (typeof val === 'object') {
+            // 常见字段
+            const direct = val.url || val.download_url || val.downloadUrl || val.href || val.link;
+            if (typeof direct === 'string' && /^https?:\/\//.test(direct)) return direct;
+            // 深层兜底：遍历第一层值
+            for (const v of Object.values(val)) {
+                const u = extractUrl(v);
+                if (u) return u;
+            }
+        }
+        return '';
+    };
+
+    if (!outputs || typeof outputs !== 'object') return '';
+    for (const k of preferKeys) {
+        const u = extractUrl(outputs[k]);
+        if (u) return u;
+    }
+    for (const v of Object.values(outputs)) {
+        const u = extractUrl(v);
+        if (u) return u;
+    }
+    return '';
+}
+
 function registerAIIPC() {
     ipcMain.handle('process:material', async (event, { materialId }) => {
         console.log(`[AI IPC] 开始处理素材: ${materialId}`);
@@ -35,6 +73,15 @@ function registerAIIPC() {
             }
             if (!workflowId) {
                 const err = '该分类未绑定 Dify 工作流 ID，请在系统配置中设置';
+                await materialStore.appendLog(materialId, err, 'error');
+                console.error(`[AI IPC] 错误: ${err}`);
+                throw new Error(err);
+            }
+
+            // 精修使用全局配置（兼容旧字段 difyApiKey）
+            const refineWorkflowId = config.cutoutWorkflowId || config.difyApiKey;
+            if (!refineWorkflowId) {
+                const err = '未配置精修工作流 Dify Key，请在系统配置中设置';
                 await materialStore.appendLog(materialId, err, 'error');
                 console.error(`[AI IPC] 错误: ${err}`);
                 throw new Error(err);
@@ -87,19 +134,20 @@ function registerAIIPC() {
                 console.log(`[AI IPC] ${skipMsg}`);
             }
 
-            // 2. 调用 Dify 工作流
+            // 2. Dify 精修（使用全局精修工作流 Dify Key）
             const workflowInputs = {
                 category_name: subCategoryName,
                 original_filename: m.name
             };
-            const difyCallMsg = `正在调用 Dify 工作流 (API Key: ${workflowId})...`;
-            console.log(`[AI IPC] ${difyCallMsg}, 准备传入 inputs:`, workflowInputs);
-            await materialStore.updateMaterial(materialId, { aiStatus: 'calling_dify', versions });
-            
-            const difyRes = await aiService.processWorkflow(
-                inputPathForAI, 
-                workflowId, // 这里的 workflowId 实际作为 API Key 使用
-                config, 
+            const refineCallMsg = `正在调用 Dify 精修工作流 (API Key: ${refineWorkflowId})...`;
+            await materialStore.appendLog(materialId, refineCallMsg);
+            console.log(`[AI IPC] ${refineCallMsg}, 准备传入 inputs:`, workflowInputs);
+            await materialStore.updateMaterial(materialId, { aiStatus: 'calling_refine', versions });
+
+            const refineRes = await aiService.processWorkflow(
+                inputPathForAI,
+                refineWorkflowId,
+                config,
                 workflowInputs,
                 (msg, level) => {
                     materialStore.appendLog(materialId, msg, level);
@@ -107,39 +155,70 @@ function registerAIIPC() {
                 }
             );
 
-            const difyDoneMsg = 'Dify 工作流执行成功，开始下载结果文件';
-            await materialStore.appendLog(materialId, difyDoneMsg);
-            console.log(`[AI IPC] ${difyDoneMsg}`);
+            const refineDoneMsg = 'Dify 精修工作流执行成功，开始下载精修结果';
+            await materialStore.appendLog(materialId, refineDoneMsg);
+            console.log(`[AI IPC] ${refineDoneMsg}`);
 
-            // 3. 解析结果并下载图片
-            await materialStore.updateMaterial(materialId, { aiStatus: 'downloading' });
-            
-            const refinedUrl = difyRes.outputs.refined_image;
-            const cutoutUrl = difyRes.outputs.cutout_image;
+            await materialStore.updateMaterial(materialId, { aiStatus: 'downloading_refine' });
 
-            if (refinedUrl) {
-                const dlRefinedMsg = `发现精修图结果，开始下载: ${refinedUrl.substring(0, 50)}...`;
-                await materialStore.appendLog(materialId, dlRefinedMsg);
-                console.log(`[AI IPC] ${dlRefinedMsg}`);
-                const refinedPath = path.join(config.outputDir, `${m.id}_refined${path.extname(refinedUrl.split('?')[0]) || '.png'}`);
-                await downloadFile(refinedUrl, refinedPath);
-                versions.push({ type: 'refined', path: refinedPath, createdAt: new Date().toISOString() });
-                const dlRefinedDoneMsg = `精修图下载完成，保存至: ${path.basename(refinedPath)}`;
-                await materialStore.appendLog(materialId, dlRefinedDoneMsg);
-                console.log(`[AI IPC] ${dlRefinedDoneMsg}`);
+            // 兼容：优先 refined_image，其次兜底任意可识别图片 URL
+            const refinedUrl = pickOutputUrl(refineRes.outputs, ['refined_image', 'refined', 'refinedImage', 'image']);
+            if (!refinedUrl) {
+                const err = '精修工作流未返回可识别的图片 URL 输出';
+                await materialStore.appendLog(materialId, err, 'error');
+                console.error(`[AI IPC] 错误: ${err}`);
+                throw new Error(err);
             }
 
-            if (cutoutUrl) {
-                const dlCutoutMsg = `发现抠图结果，开始下载: ${cutoutUrl.substring(0, 50)}...`;
-                await materialStore.appendLog(materialId, dlCutoutMsg);
-                console.log(`[AI IPC] ${dlCutoutMsg}`);
-                const cutoutPath = path.join(config.outputDir, `${m.id}_cutout${path.extname(cutoutUrl.split('?')[0]) || '.png'}`);
-                await downloadFile(cutoutUrl, cutoutPath);
-                versions.push({ type: 'cutout', path: cutoutPath, createdAt: new Date().toISOString() });
-                const dlCutoutDoneMsg = `抠图图下载完成，保存至: ${path.basename(cutoutPath)}`;
-                await materialStore.appendLog(materialId, dlCutoutDoneMsg);
-                console.log(`[AI IPC] ${dlCutoutDoneMsg}`);
+            const dlRefinedMsg = `发现精修图结果，开始下载: ${refinedUrl.substring(0, 50)}...`;
+            await materialStore.appendLog(materialId, dlRefinedMsg);
+            console.log(`[AI IPC] ${dlRefinedMsg}`);
+            const refinedPath = path.join(config.outputDir, `${m.id}_refined${path.extname(refinedUrl.split('?')[0]) || '.png'}`);
+            await downloadFile(refinedUrl, refinedPath);
+            versions.push({ type: 'refined', path: refinedPath, createdAt: new Date().toISOString() });
+            const dlRefinedDoneMsg = `精修图下载完成，保存至: ${path.basename(refinedPath)}`;
+            await materialStore.appendLog(materialId, dlRefinedDoneMsg);
+            console.log(`[AI IPC] ${dlRefinedDoneMsg}`);
+
+            // 3. 商品场景图（使用素材二级分类配置的 Dify Key）
+            const sceneCallMsg = `正在调用商品场景图工作流 (API Key: ${workflowId})...`;
+            await materialStore.appendLog(materialId, sceneCallMsg);
+            console.log(`[AI IPC] ${sceneCallMsg}, 准备传入 inputs:`, workflowInputs);
+            await materialStore.updateMaterial(materialId, { aiStatus: 'calling_scene', versions });
+
+            const sceneRes = await aiService.processWorkflow(
+                refinedPath,
+                workflowId,
+                config,
+                workflowInputs,
+                (msg, level) => {
+                    materialStore.appendLog(materialId, msg, level);
+                    console.log(`[Dify SDK] ${msg}`);
+                }
+            );
+
+            const sceneDoneMsg = '商品场景图工作流执行成功，开始下载场景图结果';
+            await materialStore.appendLog(materialId, sceneDoneMsg);
+            console.log(`[AI IPC] ${sceneDoneMsg}`);
+
+            await materialStore.updateMaterial(materialId, { aiStatus: 'downloading_scene' });
+            const sceneUrl = pickOutputUrl(sceneRes.outputs, ['scene_image', 'scene', 'sceneImage', 'background_image', 'background', 'image']);
+            if (!sceneUrl) {
+                const err = '商品场景图工作流未返回可识别的图片 URL 输出';
+                await materialStore.appendLog(materialId, err, 'error');
+                console.error(`[AI IPC] 错误: ${err}`);
+                throw new Error(err);
             }
+
+            const dlSceneMsg = `发现商品场景图结果，开始下载: ${sceneUrl.substring(0, 50)}...`;
+            await materialStore.appendLog(materialId, dlSceneMsg);
+            console.log(`[AI IPC] ${dlSceneMsg}`);
+            const scenePath = path.join(config.outputDir, `${m.id}_scene${path.extname(sceneUrl.split('?')[0]) || '.png'}`);
+            await downloadFile(sceneUrl, scenePath);
+            versions.push({ type: 'scene', path: scenePath, createdAt: new Date().toISOString() });
+            const dlSceneDoneMsg = `商品场景图下载完成，保存至: ${path.basename(scenePath)}`;
+            await materialStore.appendLog(materialId, dlSceneDoneMsg);
+            console.log(`[AI IPC] ${dlSceneDoneMsg}`);
 
             // 4. 更新状态
             const allDoneMsg = '🎉 一体化处理全部完成';

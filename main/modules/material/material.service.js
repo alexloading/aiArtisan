@@ -12,6 +12,8 @@ class MaterialStore {
             tags: ['主图备选', '详情图素材', '瑕疵素材', '紧急处理'],
             config: {
                 difyBaseUrl: 'https://api.dify.ai/v1',
+                // 精修专用：全局 Dify App Key（用于 /workflows/run 授权），请在系统配置中填写
+                cutoutWorkflowId: '',
                 compressionThreshold: 10, // MB
                 maxCompressionRetries: 3,
                 outputDir: path.join(process.cwd(), 'data', 'processed')

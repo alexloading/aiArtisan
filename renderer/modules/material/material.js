@@ -81,13 +81,30 @@ const MaterialModule = {
         this.updateLinkageTransform();
     },
 
+    getLocalPathFromImgSrc(src) {
+        if (!src) return '';
+        try {
+            const u = new URL(src);
+            // file:///Users/... + (?v=xxx) -> pathname 才是真实路径
+            return decodeURIComponent(u.pathname);
+        } catch (e) {
+            // 兜底：兼容可能的 file:// 或普通路径
+            const noScheme = String(src).replace(/^file:\/\//, '');
+            return decodeURIComponent(noScheme.split('?')[0].split('#')[0]);
+        }
+    },
+
+    cacheBustPath(p) {
+        if (!p) return '';
+        const v = Date.now();
+        return p.includes('?') ? `${p}&v=${v}` : `${p}?v=${v}`;
+    },
+
     async copyToClipboard(imgId) {
         const img = document.getElementById(imgId);
         if (!img || !img.src) return;
-        
-        // 兼容 file:// 协议
-        const filePath = img.src.replace(/^file:\/\//, '');
-        const decodedPath = decodeURIComponent(filePath);
+
+        const decodedPath = this.getLocalPathFromImgSrc(img.src);
         
         const success = await window.electronAPI.copyImageToClipboard(decodedPath);
         if (success) {
@@ -98,12 +115,11 @@ const MaterialModule = {
     async downloadImage(imgId) {
         const img = document.getElementById(imgId);
         if (!img || !img.src) return;
-        
-        const filePath = img.src.replace(/^file:\/\//, '');
-        const decodedPath = decodeURIComponent(filePath);
+
+        const decodedPath = this.getLocalPathFromImgSrc(img.src);
         
         const originalName = document.getElementById('preview-title').textContent;
-        const typeSuffix = imgId.includes('cutout') ? '_抠图' : (imgId.includes('refined') ? '_精修' : '_原图');
+        const typeSuffix = imgId.includes('scene') ? '_场景图' : (imgId.includes('refined') ? '_精修' : '_原图');
         const ext = decodedPath.split('.').pop();
         const saveName = `${originalName}${typeSuffix}.${ext}`;
 
@@ -423,32 +439,32 @@ const MaterialModule = {
             };
 
             const refined = getVersion('refined');
-            const cutout = getVersion('cutout');
+            const scene = getVersion('scene');
 
-            document.getElementById('img-original').src = m.path;
+            document.getElementById('img-original').src = this.cacheBustPath(m.path);
             
             const refinedImg = document.getElementById('img-refined');
-            const cutoutImg = document.getElementById('img-cutout');
+            const sceneImg = document.getElementById('img-scene');
             
             if (refined) {
-                refinedImg.src = refined.path;
+                refinedImg.src = this.cacheBustPath(refined.path);
                 refinedImg.parentElement.style.display = 'flex';
             } else {
                 refinedImg.src = '';
                 refinedImg.parentElement.style.display = 'none';
             }
 
-            if (cutout) {
-                cutoutImg.src = cutout.path;
-                cutoutImg.parentElement.style.display = 'flex';
+            if (scene) {
+                sceneImg.src = this.cacheBustPath(scene.path);
+                sceneImg.parentElement.style.display = 'flex';
             } else {
-                cutoutImg.src = '';
-                cutoutImg.parentElement.style.display = 'none';
+                sceneImg.src = '';
+                sceneImg.parentElement.style.display = 'none';
             }
         } else {
             single.style.display = 'block';
             compare.style.display = 'none';
-            document.getElementById('large-img').src = m.path;
+            document.getElementById('large-img').src = this.cacheBustPath(m.path);
         }
         modal.style.display = 'flex';
     }

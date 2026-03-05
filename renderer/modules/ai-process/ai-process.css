@@ -1,7 +1,20 @@
 .ai-process-layout {
     display: flex;
     gap: 24px;
-    height: calc(100% - 100px);
+    flex: 1;
+    min-height: 0;
+}
+
+/* AI 一体化页面使用内部滚动，避免外层 content-view 抢滚动 */
+#ai-process.content-view {
+    overflow: hidden;
+}
+
+/* 仅在激活时把视图变成 flex 列布局；未激活时仍遵循全局 .content-view 的 display:none */
+#ai-process.content-view.active {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
 }
 
 .process-queue-container {
@@ -9,6 +22,7 @@
     display: flex;
     flex-direction: column;
     padding: 20px;
+    min-height: 0;
 }
 
 .queue-tabs {
@@ -44,6 +58,7 @@
     display: flex;
     flex-direction: column;
     gap: 12px;
+    min-height: 0;
 }
 
 .queue-item {
@@ -104,27 +119,36 @@
     flex-direction: column;
     padding: 20px;
     overflow: hidden;
+    min-height: 0; /* 允许内部滚动容器正确计算高度 */
+}
+
+/* 关键：右侧详情区域整体滚动（而非日志内部滚动） */
+.process-detail-container #process-detail-content {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    overflow-y: auto;
+    overflow-x: hidden;
 }
 
 .comparison-grid {
     display: grid;
-    grid-template-columns: 1fr 1fr;
-    grid-template-rows: 1fr 1fr;
+    grid-template-columns: repeat(2, 1fr);
+    grid-template-rows: repeat(2, 1fr);
     gap: 16px;
-    height: 400px;
+    /* 给日志区留出空间：在不同窗口高度下自适应 */
+    height: clamp(240px, 42vh, 420px);
     margin-top: 16px;
     flex-shrink: 0;
 }
 
 .log-container {
-    flex: 1;
     margin-top: 24px;
     background: rgba(0, 0, 0, 0.2);
     border: 1px solid var(--border-color);
     border-radius: 8px;
-    display: flex;
-    flex-direction: column;
-    overflow: hidden;
+    overflow: visible;
 }
 
 .log-header {
@@ -137,12 +161,11 @@
 }
 
 .log-body {
-    flex: 1;
     padding: 12px;
-    overflow-y: auto;
     font-family: 'Fira Code', 'Courier New', Courier, monospace;
     font-size: 0.75rem;
     line-height: 1.6;
+    overflow: visible;
 }
 
 .log-entry {
@@ -159,6 +182,7 @@
 .log-msg {
     color: #dcdcdc;
     word-break: break-all;
+    white-space: pre-wrap;
 }
 
 .log-level-error .log-msg {
@@ -199,7 +223,15 @@
     z-index: 5;
 }
 
+.status-calling_refine .progress-bar-fill { background: #0071e3; }
+.status-downloading_refine .progress-bar-fill { background: #00bcd4; }
+.status-calling_scene .progress-bar-fill { background: #9c27b0; }
+.status-downloading_scene .progress-bar-fill { background: #8bc34a; }
+/* 兼容旧状态（历史数据） */
 .status-calling_dify .progress-bar-fill { background: #0071e3; }
+.status-downloading .progress-bar-fill { background: #00bcd4; }
+.status-calling_cutout .progress-bar-fill { background: #0071e3; }
+.status-downloading_cutout .progress-bar-fill { background: #00bcd4; }
 .status-compressing .progress-bar-fill { background: #ff9800; }
 .status-done .progress-bar-fill { background: #4caf50; }
 .status-error .progress-bar-fill { background: #f44336; }

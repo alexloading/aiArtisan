@@ -153,13 +153,35 @@ const AIProcessModule = {
             const statusMap = {
                 waiting: '等待中',
                 compressing: '压缩预处理...',
-                calling_dify: 'Dify 处理中...',
-                downloading: '结果同步中...',
+                calling_refine: '精修中...',
+                downloading_refine: '同步精修结果...',
+                // 兼容旧状态（历史数据）：统一展示为“精修”语义
+                calling_dify: '精修中...',
+                downloading: '同步精修结果...',
+                calling_cutout: '精修中...',
+                downloading_cutout: '同步精修结果...',
+                calling_scene: '生成场景图中...',
+                downloading_scene: '同步场景图结果...',
                 done: '处理完成',
                 error: '处理失败'
             };
             
-            const progress = item.status === 'completed' ? 100 : (item.aiStatus === 'waiting' ? 0 : 50);
+            const progressMap = {
+                waiting: 0,
+                compressing: 20,
+                calling_refine: 55,
+                downloading_refine: 75,
+                // 兼容旧状态（历史数据）
+                calling_dify: 55,
+                downloading: 75,
+                calling_cutout: 45,
+                downloading_cutout: 60,
+                calling_scene: 88,
+                downloading_scene: 96,
+                done: 100,
+                error: 100
+            };
+            const progress = item.status === 'completed' ? 100 : (progressMap[item.aiStatus] ?? 0);
             const activeClass = this.selectedQueueId === item.id ? 'active' : '';
 
             return `
@@ -197,10 +219,19 @@ const AIProcessModule = {
         };
         const compressed = getVersion('compressed');
         const refined = getVersion('refined');
-        const cutout = getVersion('cutout');
+        const scene = getVersion('scene');
 
         const sizeMB = (m.size || 0) / 1024 / 1024;
         const originalSizeStr = sizeMB.toFixed(2);
+
+        const isCompressionSkipped = !compressed && sizeMB <= 10;
+        const compressedPreviewPath = compressed ? compressed.path : (isCompressionSkipped ? m.path : '');
+        const compressedClick = compressed
+            ? `ImageViewer.open('${compressed.path}', '${m.name} - 压缩图')`
+            : (isCompressionSkipped ? `ImageViewer.open('${m.path}', '${m.name} - 压缩图(原图兜底)')` : '');
+
+        const bust = Date.now();
+        const withBust = (p) => (p ? (p.includes('?') ? `${p}&v=${bust}` : `${p}?v=${bust}`) : '');
 
         container.innerHTML = `
             <div style="margin-bottom: 16px; display: flex; justify-content: space-between; align-items: center;">
@@ -216,20 +247,20 @@ const AIProcessModule = {
             
             <div class="comparison-grid">
                 <div class="comparison-card" onclick="ImageViewer.open('${m.path}', '${m.name} - 原始图')">
-                    <img src="${m.path}" alt="原图">
+                    <img src="${withBust(m.path)}" alt="原图">
                     <span class="comparison-label">原始图 (${originalSizeStr} MB)</span>
                 </div>
-                <div class="comparison-card" onclick="${compressed ? `ImageViewer.open('${compressed.path}', '${m.name} - 压缩图')` : ''}">
-                    <img src="${compressed ? compressed.path : ''}" alt="压缩图" style="opacity: ${compressed ? 1 : 0.2}">
-                    <span class="comparison-label">压缩图 ${compressed ? `(${((compressed.size || 0) / 1024 / 1024).toFixed(2)} MB)` : (sizeMB <= 10 ? '(已跳过)' : '(待处理)')}</span>
+                <div class="comparison-card" onclick="${compressedClick}">
+                    <img src="${withBust(compressedPreviewPath)}" alt="压缩图" style="opacity: ${compressedPreviewPath ? 1 : 0.2}">
+                    <span class="comparison-label">压缩图 ${compressed ? `(${((compressed.size || 0) / 1024 / 1024).toFixed(2)} MB)` : (isCompressionSkipped ? '(已跳过，展示原图)' : '(待处理)')}</span>
                 </div>
-                <div class="comparison-card" style="display: ${refined ? 'flex' : 'none'}" onclick="${refined ? `ImageViewer.open('${refined.path}', '${m.name} - 精修图')` : ''}">
-                    <img src="${refined ? refined.path : ''}" alt="精修图">
-                    <span class="comparison-label">AI 精修图</span>
+                <div class="comparison-card" onclick="${refined ? `ImageViewer.open('${refined.path}', '${m.name} - 精修图')` : ''}">
+                    <img src="${withBust(refined ? refined.path : '')}" alt="精修图" style="opacity: ${refined ? 1 : 0.2}">
+                    <span class="comparison-label">AI 精修图${refined ? '' : ' (待生成)'}</span>
                 </div>
-                <div class="comparison-card" style="display: ${cutout ? 'flex' : 'none'}" onclick="${cutout ? `ImageViewer.open('${cutout.path}', '${m.name} - 抠图成品')` : ''}">
-                    <img src="${cutout ? cutout.path : ''}" alt="抠图">
-                    <span class="comparison-label">智能抠图</span>
+                <div class="comparison-card" onclick="${scene ? `ImageViewer.open('${scene.path}', '${m.name} - 商品场景图')` : ''}">
+                    <img src="${withBust(scene ? scene.path : '')}" alt="场景图" style="opacity: ${scene ? 1 : 0.2}">
+                    <span class="comparison-label">商品场景图${scene ? '' : ' (待生成)'}</span>
                 </div>
             </div>
 
@@ -241,9 +272,8 @@ const AIProcessModule = {
             </div>
         `;
 
-        // 滚动日志到底部
-        const logBody = document.getElementById('log-body-content');
-        if (logBody) logBody.scrollTop = logBody.scrollHeight;
+        // 右侧详情区域整体滚动：切换任务时回到顶部，避免停留在上一次的滚动位置导致“看起来没内容”
+        container.scrollTop = 0;
     },
 
     renderLogs(logs) {
@@ -253,10 +283,19 @@ const AIProcessModule = {
             return `
                 <div class="log-entry log-level-${log.level || 'info'}">
                     <span class="log-time">[${time}]</span>
-                    <span class="log-msg">${log.message}</span>
+                    <span class="log-msg">${this.escapeHtml(log.message || '')}</span>
                 </div>
             `;
         }).join('');
+    },
+
+    escapeHtml(str) {
+        return String(str)
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;')
+            .replace(/'/g, '&#39;');
     },
 
     async startBatchProcess() {
