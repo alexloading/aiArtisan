@@ -1,0 +1,10 @@
+node_modules/
+
+# 本地运行数据（应用会读写）
+data/materials.json
+
+# 处理产物（由 AI 流程生成）
+data/processed/
+
+# macOS
+.DS_Store
